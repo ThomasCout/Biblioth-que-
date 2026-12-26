@@ -318,6 +318,9 @@ function openMenu(){
   sheet({title:"Réglages",left:{label:"Fermer",fn:closeSheet},content:[
     ...themeGroup(),
     ...syncGroup(),
+    h("div",{class:"cap"},"Couvertures"),
+    h("div",{class:"group"},h("button",{class:"cell",onclick:async e=>{const el=e.currentTarget.querySelector("span.grow span");el.textContent="Recherche en cours…";const n=await backfillCovers(true);el.textContent=(n===undefined?"Déjà en cours ou hors ligne":n+" couverture"+(n>1?"s":"")+" trouvée"+(n>1?"s":""))}},
+      h("span",{class:"grow"},h("b",null,"Rechercher les couvertures manquantes"),h("span",null,"Google Books et Open Library")))),
     h("div",{class:"cap"},"Sauvegarde"),
     h("div",{class:"group"},
       h("button",{class:"cell",onclick:()=>{
@@ -365,10 +368,41 @@ function openSearch(){
   requestAnimationFrame(()=>{ov.classList.add("on");q.focus()});
 }
 
+/* ---------- Récupération automatique des couvertures ---------- */
+let covBusy=false;
+async function backfillCovers(force){
+  if(covBusy||!navigator.onLine)return;covBusy=true;
+  let tried={};try{tried=JSON.parse(localStorage.getItem("biblio.covtry")||"{}")}catch{}
+  const WEEK=6048e5,now=Date.now();let n=0,changed=false;
+  const save=()=>{try{localStorage.setItem("biblio.covtry",JSON.stringify(tried))}catch{}};
+  for(const b of state.books.slice()){
+    if(!force&&tried[b.id]&&now-tried[b.id]<WEEK)continue;
+    if(b.cover&&b.cover.startsWith("data:"))continue;
+    if(b.cover&&await imgOk(b.cover,5000))continue;
+    let url="";
+    try{
+      const isbn=(b.isbn||"").replace(/\D/g,"");
+      const cands=[];
+      if(isbn)cands.push(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`);
+      let res=[];
+      if(isbn)res=await lookup(isbn,true).catch(()=>[]);
+      if(!res.length)res=await lookup((b.title+" "+(b.author||"")).trim(),false).catch(()=>[]);
+      const t=fold(b.title);
+      res=res.filter(r=>fold(r.title).includes(t)||t.includes(fold(r.title)));
+      url=await firstCover([...cands,...res.flatMap(r=>r.covers)]);
+    }catch{}
+    tried[b.id]=Date.now();save();
+    if(url){b.cover=url;changed=true;n++;if(n%4===0){persist();render()}}
+    await new Promise(r=>setTimeout(r,250));
+  }
+  if(changed){persist();render()}
+  covBusy=false;return n;
+}
+
 /* ---------- Démarrage ---------- */
 $("#add").addEventListener("click",openAdd);
 $("#tab-search").addEventListener("click",openSearch);
 $("#tab-settings").addEventListener("click",openMenu);
 $("#tab-lib").addEventListener("click",()=>{if(sheetOpen)closeSheet();scrollTo({top:0,behavior:"smooth"})});
-init();render();updateDot();
+init();render();updateDot();setTimeout(()=>backfillCovers(false),1500);
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
