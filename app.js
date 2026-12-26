@@ -316,6 +316,7 @@ function openMenu(){
       state.books=arr.map(x=>({id:x.id||uid(),title:x.title,author:x.author||"",pages:+x.pages||0,status:STATUTS.includes(x.status)?x.status:"À lire",rating:+x.rating||0,added:x.added||"",rank:+x.rank||0,genre:x.genre||"",isbn:x.isbn||"",cover:x.cover||""}));
       persist();render();closeSheet();toast(state.books.length+" livres importés")}catch{toast("Fichier invalide.")}}});
   sheet({title:"Réglages",left:{label:"Fermer",fn:closeSheet},content:[
+    ...themeGroup(),
     ...syncGroup(),
     h("div",{class:"cap"},"Sauvegarde"),
     h("div",{class:"group"},
@@ -325,6 +326,21 @@ function openMenu(){
         h("span",{class:"ic",style:"background:var(--blue)",html:I.down}),h("span",{class:"grow"},h("b",null,"Exporter ma bibliothèque"),h("span",null,"Fichier JSON"))),
       h("button",{class:"cell",onclick:()=>imp.click()},h("span",{class:"ic",style:"background:var(--orange)",html:I.up}),h("span",{class:"grow"},h("b",null,"Importer une sauvegarde"),h("span",null,"Remplace la bibliothèque actuelle")),imp))]});
   menuOpen=true;
+}
+
+/* ---------- Thème ---------- */
+function applyTheme(t){
+  const d=document.documentElement;
+  if(t==="dark"||t==="light")d.dataset.theme=t;else delete d.dataset.theme;
+  try{t==="dark"||t==="light"?localStorage.setItem("biblio.theme",t):localStorage.removeItem("biblio.theme")}catch{}
+  const dk=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+  const m=document.getElementById("tc");if(m)m.content=dk?"#000000":"#ffffff";
+}
+function themeGroup(){
+  const cur=document.documentElement.dataset.theme||"auto";
+  const btns=[["auto","Auto"],["light","Clair"],["dark","Sombre"]].map(([v,l])=>h("button",{"aria-pressed":String(v===cur),onclick:()=>{
+    applyTheme(v==="auto"?"":v);btns.forEach(b=>b.setAttribute("aria-pressed","false"));btns.find(b=>b.dataset.v===v).setAttribute("aria-pressed","true")},"data-v":v},l));
+  return [h("div",{class:"cap"},"Apparence"),h("div",{class:"seg"},...btns),h("p",{class:"foot"},"Auto suit le réglage du téléphone.")];
 }
 
 /* ---------- Recherche dans la bibliothèque ---------- */

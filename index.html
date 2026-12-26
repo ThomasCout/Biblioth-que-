@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bibliothèque</title>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="tc" content="#ffffff">
+<script>(function(){try{var t=localStorage.getItem("biblio.theme"),d=document.documentElement;if(t==="dark"||t==="light")d.dataset.theme=t;var dk=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.getElementById("tc").content=dk?"#000000":"#ffffff"}catch(e){}})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bibliothèque">
