@@ -345,17 +345,24 @@ function themeGroup(){
 
 /* ---------- Recherche dans la bibliothèque ---------- */
 function openSearch(){
-  const q=h("input",{type:"search",placeholder:"Titre, auteur ou genre",autocomplete:"off",enterkeyhint:"search"});
-  const list=h("div",{class:"group",style:"display:none"}),msg=h("p",{class:"foot",style:"text-align:center;margin:18px 0"});
+  if(document.getElementById("srch"))return;
+  const q=h("input",{type:"search",placeholder:"Rechercher un livre",autocomplete:"off",enterkeyhint:"search"});
+  const list=h("div",{class:"sr-list"});
+  const close=()=>{ov.classList.remove("on");document.removeEventListener("keydown",esc);setTimeout(()=>ov.remove(),300)};
+  const esc=e=>{if(e.key==="Escape")close()};
   const draw=()=>{const t=fold(q.value);
     const res=t?sorted().filter(b=>fold(b.title).includes(t)||fold(b.author).includes(t)||fold(b.genre).includes(t)).slice(0,50):[];
-    list.style.display=res.length?"block":"none";
-    list.replaceChildren(...res.map(b=>h("button",{class:"cell",onclick:()=>openDetail(b.id)},h("span",{class:"grow"},h("b",null,b.title),h("span",null,[b.author,b.status].filter(Boolean).join(" · "))),h("span",{class:"chev",html:I.chev}))));
-    msg.textContent=t&&!res.length?"Aucun résultat":""};
+    list.replaceChildren(...(t&&!res.length?[h("p",{class:"sr-none"},"Aucun résultat")]:res.map(b=>
+      h("button",{class:"sr-item",onclick:()=>{close();openDetail(b.id)}},
+        h("b",null,b.title),h("span",null,[b.author,b.status].filter(Boolean).join(" · "))))))};
   q.addEventListener("input",draw);
-  sheet({title:"Rechercher",left:{label:"Fermer",fn:closeSheet},content:[
-    h("label",{class:"search",style:"margin-bottom:18px"},h("span",{html:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}),q),msg,list]});
-  setTimeout(()=>q.focus(),420);
+  const ov=h("div",{id:"srch",class:"srch",onclick:e=>{if(e.target===ov||e.target===list)close()}},
+    h("div",{class:"sr-top"},
+      h("label",{class:"sr-bar"},h("span",{html:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}),q),
+      h("button",{class:"sr-x",onclick:close},"Annuler")),
+    list);
+  document.body.append(ov);document.addEventListener("keydown",esc);
+  requestAnimationFrame(()=>{ov.classList.add("on");q.focus()});
 }
 
 /* ---------- Démarrage ---------- */
