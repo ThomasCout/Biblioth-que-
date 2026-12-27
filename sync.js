@@ -44,6 +44,15 @@ async function boot() {
     for (const id of [...remote.keys()]) if (!ids.has(id)) { remote.delete(id); F.deleteDoc(ref(id)).catch(() => {}); }
   };
 
+  // Réécrit tout et attend la confirmation du serveur. Renvoie le nombre de livres enregistrés.
+  S.flush = async books => {
+    if (!auth.currentUser) throw new Error("signedout");
+    for (let i = 0; i < 40 && !ready; i++) await new Promise(r => setTimeout(r, 250));
+    const t = new Promise((_, ko) => setTimeout(() => ko(new Error("timeout")), 15000));
+    await Promise.race([Promise.all(books.map(b => { const d = norm(b); remote.set(b.id, JSON.stringify(d)); return F.setDoc(ref(b.id), d); })), t]);
+    return books.length;
+  };
+
   Au.onAuthStateChanged(auth, user => {
     S.user = user ? { email: user.email } : null;
     if (unsub) { unsub(); unsub = null; }
@@ -63,6 +72,7 @@ async function boot() {
         window.dispatchEvent(new CustomEvent("sync-books", { detail: merged }));
         S.push(localOnly);
       } else {
+        if (list.length === 0 && window.getLocalBooks && window.getLocalBooks().length > 0) { S.push(window.getLocalBooks()); return; }   // jamais vider la bibliothèque locale
         if (snap.metadata.hasPendingWrites) { S.status = "syncing"; emit(); return; }   // vue partielle de nos propres écritures
         for (const b of list) remote.set(b.id, JSON.stringify(norm(b)));
         for (const id of [...remote.keys()]) if (!list.some(b => b.id === id)) remote.delete(id);
