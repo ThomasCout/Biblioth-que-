@@ -63,6 +63,7 @@ async function boot() {
         window.dispatchEvent(new CustomEvent("sync-books", { detail: merged }));
         S.push(localOnly);
       } else {
+        if (snap.metadata.hasPendingWrites) { S.status = "syncing"; emit(); return; }   // vue partielle de nos propres écritures
         for (const b of list) remote.set(b.id, JSON.stringify(norm(b)));
         for (const id of [...remote.keys()]) if (!list.some(b => b.id === id)) remote.delete(id);
         window.dispatchEvent(new CustomEvent("sync-books", { detail: list }));

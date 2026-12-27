@@ -27,6 +27,10 @@ function persist(localOnly){try{localStorage.setItem(KEY,JSON.stringify(state.bo
 window.getLocalBooks=()=>state.books;
 addEventListener("sync-books",e=>{state.books=e.detail.map(b=>({...b}));persist(true);render()});
 addEventListener("sync-state",()=>{if(menuOpen&&sheetOpen)openMenu();updateDot()});
+function restoreSeed(){
+  const have=new Set(state.books.map(b=>b.id));
+  const add=(window.SEED||[]).filter(x=>!have.has(x.id)).map(x=>({...x}));
+  state.books=[...state.books,...add];persist();render();return add.length}
 function init(){
   let b=load();
   if(!b){b=(window.SEED||[]).map(x=>({...x}));state.books=b;persist()}
@@ -119,7 +123,7 @@ function render(){
   $("#genres").replaceChildren(tab("Tous",state.books.length,"Tous"),...gc.map(([g,n])=>tab(g,n,g)));
   const main=$("#shelves");main.replaceChildren();
   const list=sorted().filter(b=>state.filter==="Tous"||(b.genre||"").trim()===state.filter);
-  if(!list.length){main.append(h("div",{class:"empty-note"},h("b",null,"Rien ici pour l'instant"),state.books.length?"Aucun livre dans cette catégorie.":"Touche + pour ajouter ton premier livre."));return}
+  if(!list.length){main.append(h("div",{class:"empty-note"},h("b",null,"Rien ici pour l'instant"),state.books.length?"Aucun livre dans cette catégorie.":"Touche + pour ajouter ton premier livre.",state.books.length?null:h("button",{class:"btn",style:"margin-top:18px",onclick:()=>{const n=restoreSeed();toast(n+" livres restaurés")}},"Restaurer mes 40 livres")));return}
   for(const[st,title]of SECTIONS){
     const items=list.filter(b=>b.status===st);if(!items.length)continue;
     main.append(h("section",{class:"sec"},h("h2",null,title,h("sup",null,items.length)),h("div",{class:"row"},items.map(b=>bk(b,()=>openDetail(b.id))))));
@@ -322,6 +326,8 @@ function openMenu(){
     h("div",{class:"group"},h("button",{class:"cell",onclick:async e=>{const el=e.currentTarget.querySelector("span.grow span");el.textContent="Recherche en cours…";const n=await backfillCovers(true);el.textContent=(n===undefined?"Déjà en cours ou hors ligne":n+" couverture"+(n>1?"s":"")+" trouvée"+(n>1?"s":""))}},
       h("span",{class:"grow"},h("b",null,"Rechercher les couvertures manquantes"),h("span",null,"Google Books et Open Library")))),
     h("div",{class:"cap"},"Sauvegarde"),
+    h("div",{class:"group"},h("button",{class:"cell",onclick:()=>{const n=restoreSeed();closeSheet();toast(n?n+" livres restaurés":"Aucun livre manquant")}},
+      h("span",{class:"grow"},h("b",null,"Restaurer mes 40 livres d'origine"),h("span",null,"Ajoute ceux qui manquent, sans toucher aux autres")))),
     h("div",{class:"group"},
       h("button",{class:"cell",onclick:()=>{
         const blob=new Blob([JSON.stringify(state.books,null,1)],{type:"application/json"});
