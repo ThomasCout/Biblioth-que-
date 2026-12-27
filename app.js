@@ -65,12 +65,12 @@ function bookEl(b,onclick){return h(onclick?"button":"div",{class:"book","aria-l
 function bk(b,onclick){
   const p=pal(b.title),y=hash((b.title||"")+"#");
   const sh=150+(y%64),ch=Math.round(sh*1.12);
-  const sw=b.pages?Math.round(Math.min(36,Math.max(15,11+b.pages/22))):18+(p.x%10);
-  const fs=Math.max(9,Math.min(14,Math.round(sw*.42)));
+  const sw=b.pages?Math.round(Math.min(48,Math.max(21,15+b.pages/15))):24+(p.x%12);
+  const fs=Math.max(9,Math.min(15,Math.round(sw*.4)));
   const band=p.x%4===0?"7px":"0px",mr=p.x%3===0?"2px":"50%";
   const spine=h("span",{class:"sp",style:"font-size:"+fs+"px;--band:"+band+";--mr:"+mr},h("span",{class:"st"},b.title),h("span",{class:"mark"}));
   const cv=h("span",{class:"cv"},coverFace(b));
-  return h("button",{class:"bk","aria-label":b.title,style:"--sw:"+sw+"px;--sh:"+sh+"px;--cw:"+Math.round(ch*.66)+"px;--ch:"+ch+"px;--b:"+p.b+";--f:"+p.f,onclick},spine,cv)}
+  return h("button",{class:"bk","aria-label":b.title,style:"--sw:"+sw+"px;--sh:"+sh+"px;--cw:"+Math.round(ch*.72)+"px;--ch:"+ch+"px;--b:"+p.b+";--f:"+p.f,onclick},spine,cv)}
 async function resizeImage(file,max=420){
   const bmp=await createImageBitmap(file);
   const s=Math.min(1,max/Math.max(bmp.width,bmp.height));
