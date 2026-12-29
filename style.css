@@ -16,7 +16,7 @@ svg{display:block}
 .mode button[aria-pressed=true]{background:var(--thumb);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
 #add{justify-self:end;border:0;background:none;padding:2px;cursor:pointer;color:var(--ink)}
 #add:active{opacity:.5}
-.wrap{max-width:600px;margin:0 auto}
+.wrap{flex:1;min-height:0;width:100%;max-width:600px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
 .genres{display:flex;gap:20px;overflow-x:auto;padding:10px 20px 4px;scrollbar-width:none;white-space:nowrap}
 .genres::-webkit-scrollbar{display:none}
 .genres button{flex:none;border:0;background:none;padding:2px 0;font-size:17px;font-weight:400;cursor:pointer;color:var(--ink)}
@@ -140,3 +140,8 @@ sup{font-size:11px;font-weight:400;color:var(--mute);margin-left:3px;vertical-al
 .sr-item b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}
 .sr-item span{display:block;margin-top:2px;font-size:14px;color:var(--mute)}
 .sr-none{text-align:center;color:var(--mute);margin:40px 0}
+
+/* écran fixe : seul le contenu défile, sans rebond de la page */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;min-height:0}
+.top{position:relative;flex:none}
