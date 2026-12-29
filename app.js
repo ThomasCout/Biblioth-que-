@@ -125,7 +125,7 @@ function render(){
   setView(state.view);
   const gc=genreCounts();
   if(state.filter!=="Tous"&&!gc.some(([g])=>g===state.filter))state.filter="Tous";
-  const tab=(label,n,key)=>h("button",{"aria-pressed":String(state.filter===key),onclick:()=>{state.filter=key;render();scrollTo({top:0})}},label,n!=null?h("sup",null,n):null);
+  const tab=(label,n,key)=>h("button",{"aria-pressed":String(state.filter===key),onclick:()=>{state.filter=key;render();$(".wrap").scrollTo({top:0})}},label,n!=null?h("sup",null,n):null);
   $("#genres").replaceChildren(tab("Tous",state.books.length,"Tous"),...gc.map(([g,n])=>tab(g,n,g)));
   const main=$("#shelves");main.replaceChildren();
   const list=sorted().filter(b=>state.filter==="Tous"||(b.genre||"").trim()===state.filter);
@@ -415,6 +415,6 @@ async function backfillCovers(force){
 $("#add").addEventListener("click",openAdd);
 $("#tab-search").addEventListener("click",openSearch);
 $("#tab-settings").addEventListener("click",openMenu);
-$("#tab-lib").addEventListener("click",()=>{if(sheetOpen)closeSheet();scrollTo({top:0,behavior:"smooth"})});
+$("#tab-lib").addEventListener("click",()=>{if(sheetOpen)closeSheet();$(".wrap").scrollTo({top:0,behavior:"smooth"})});
 init();render();updateDot();setTimeout(()=>backfillCovers(false),1500);
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
