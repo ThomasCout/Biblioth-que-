@@ -1,7 +1,7 @@
 # Bibliothèque
 
 Application de suivi de lecture : étagères de trois livres, scan du code-barres avec la caméra,
-recherche Google Books + Open Library (titre, auteur, pages, genre, couverture). Design minimal : livres en tranches ou en couvertures, rangés par statut.
+recherche Google Books + Open Library (titre, auteur, pages, genre, couverture). Design en rayon 3D : les livres sont serrés en tranches et s'écartent pour montrer les couvertures, à l'horizontale ou à la verticale.
 Aucune installation, aucun serveur : ce sont des fichiers statiques.
 
 ## Mettre en ligne avec GitHub Pages
