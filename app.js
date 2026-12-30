@@ -25,7 +25,7 @@ function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArr
 function persist(localOnly){try{localStorage.setItem(KEY,JSON.stringify(state.books))}catch{toast("Stockage du navigateur plein : exporte ta bibliothèque.")}
   if(!localOnly&&window.Sync&&window.Sync.push)window.Sync.push(state.books)}
 window.getLocalBooks=()=>state.books;
-addEventListener("sync-books",e=>{if(!e.detail.length&&state.books.length)return;state.books=e.detail.map(b=>({...b}));persist(true);render()});
+addEventListener("sync-books",e=>{if(!e.detail.length&&state.books.length)return;state.books=e.detail.map(b=>({...b}));persist(true);render();if(!state.books.length)restoreSeed()});
 addEventListener("sync-state",()=>{if(menuOpen&&sheetOpen)openMenu();updateDot()});
 async function restoreSeed(){
   const have=new Set(state.books.map(b=>b.id));
@@ -316,7 +316,7 @@ function syncGroup(){
   }
   const label={ok:"Synchronisé",syncing:"Synchronisation…",offline:"Hors ligne : les changements partiront au retour du réseau",error:S.error||"Erreur"}[S.status]||"";
   return[h("div",{class:"cap"},"Synchronisation"),h("div",{class:"group"},
-    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label))),
+    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label+(S.cloud?" · "+S.cloud()+" livres dans Firebase":"")))),
     h("button",{class:"cell red",onclick:()=>S.signOut()},"Se déconnecter"))];
 }
 function openMenu(){

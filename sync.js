@@ -30,6 +30,7 @@ async function boot() {
   const ref = id => F.doc(db, "users", auth.currentUser.uid, "books", id);
 
   S.available = true;
+  S.cloud = () => remote.size;
   S.signIn = (e, p) => Au.signInWithEmailAndPassword(auth, e, p);
   S.signUp = (e, p) => Au.createUserWithEmailAndPassword(auth, e, p);
   S.signOut = () => Au.signOut(auth);
