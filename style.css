@@ -223,3 +223,17 @@ body{display:flex;flex-direction:column;height:100dvh;min-height:0}
 }
 
 .stage[data-ax=y]{-webkit-mask-image:linear-gradient(to bottom,transparent 0,transparent 112px,#000 190px,#000 calc(100% - 120px),transparent calc(100% - 84px));mask-image:linear-gradient(to bottom,transparent 0,transparent 112px,#000 190px,#000 calc(100% - 120px),transparent calc(100% - 84px))}
+
+/* bouton + en bas à droite ; pastille titre centrée et plus étroite */
+.cap3{left:50%;right:auto;width:min(460px,calc(100% - 172px));transform:translateX(-50%)}
+/* paysage : tout sur une seule ligne en haut, le rayon a toute la place au milieu */
+@media (orientation:landscape) and (max-height:520px){
+  .ttl{display:none}
+  .chips{top:calc(env(safe-area-inset-top) + 14px);height:54px;align-items:center}
+  .gbtn,.cap3{bottom:calc(env(safe-area-inset-bottom) + 12px)}
+  .gbtn.bl{left:calc(env(safe-area-inset-left) + 16px)}.gbtn.br{right:calc(env(safe-area-inset-right) + 16px)}
+  .gbtn.tl{left:calc(env(safe-area-inset-left) + 16px)}
+  .cap3{height:50px}
+  .stage{perspective-origin:50% 50%}
+  .scene{top:18px}
+}

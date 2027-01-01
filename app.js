@@ -121,18 +121,18 @@ async function lookup(q,isIsbn){
 }
 
 /* ---------- Bibliothèque en 3D (rayon de livres) ---------- */
-state.axis=(()=>{try{return localStorage.getItem("biblio.axis")==="y"?"y":"x"}catch{return"x"}})();
+state.axis="x";
 const CR={items:[],P:[],pos:0,vel:0,raf:0,drag:null,goal:null,focus:-1,list:[],dims:{w:0,h:0}};
 const thick=b=>Math.round(Math.min(44,Math.max(18,14+(b.pages||240)/14)));
 function crDims(){
-  const vw=innerWidth,vh=innerHeight;
-  if(state.axis==="x"){const hh=Math.min(vh*.4,330,vw*.34/.68);return{w:hh*.68,h:hh}}
-  const w=Math.min(vw*.42,vh*.19,190);return{w,h:w/.68}}
+  const vw=innerWidth,vh=innerHeight,land=vw>vh;
+  const hh=land?Math.min(vh*.45,300):Math.min(vh*.4,330,vw*.34/.68);
+  return{w:hh*.68,h:hh}}
 /* un livre = boîte 3D : couverture, dos (des deux côtés), quatrième de couverture */
 function buildBook(b,w,hh,t,ax){
   const p=pal(b.title),fs=Math.max(10,Math.min(15,Math.round(t*.42)));
   const face=(cls,css,inner)=>h("div",{class:"fc "+cls,style:css},inner);
-  const spine=()=>h("div",{class:"spn "+ax,style:"--b:"+p.b+";--f:"+p.f+";font-size:"+fs+"px"},h("span",{class:"st"},b.title),h("span",{class:"sa"},b.author||""));
+  const spine=()=>h("div",{class:"spn "+ax,style:"--b:"+p.b+";--f:"+p.f+";font-size:"+fs+"px"},h("span",{class:"st"},b.title),t>=28?h("span",{class:"sa"},b.author||""):null);
   const root=h("div",{class:"b3",style:`width:${w}px;height:${hh}px`});
   const cov=coverFace(b);
   root.append(
@@ -169,14 +169,14 @@ function crBuild(){
 }
 function crLayout(){
   const ax=state.axis,{w,h:hh}=CR.dims,base=ax==="x"?w:hh,half=(ax==="x"?innerWidth:innerHeight)/2+160;
-  const J=base*.4,K=base*.28,R=base*.7;
+  const J=base*.56,K=base*.3,R=base*.7;
   let best=0,bd=1e9;
   CR.items.forEach((it,i)=>{
     const u=CR.P[i]-CR.pos,a=Math.abs(u),s=u<0?-1:1;
     if(a<bd){bd=a;best=i}
     if(a>half){it.el.style.display="none";return}
     it.el.style.display="";
-    const g=a+J*Math.tanh(a/10)+K*Math.tanh(a/R),A=90*Math.tanh(a/52),z=150*Math.exp(-Math.pow(a/80,2));
+    const g=a+J*Math.tanh(a/10)+K*Math.tanh(a/R),A=90*Math.tanh(a/42),z=150*Math.exp(-Math.pow(a/80,2));
     const x=s*g;
     it.el.style.transform=ax==="x"?`translate3d(${x}px,0,${z}px) rotateY(${-s*A}deg)`:`translate3d(0,${x}px,${z}px) rotateX(${s*A}deg)`;
     it.el.style.setProperty("--d",(A/90*.55).toFixed(3));
@@ -219,11 +219,6 @@ function crGo(i){CR.goal=Math.max(0,Math.min(CR.P.length-1,i));CR.vel=0;crFrame(
     if(["ArrowRight","ArrowDown"].includes(e.key))crGo(crNear()+1);if(["ArrowLeft","ArrowUp"].includes(e.key))crGo(crNear()-1)});
   let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(crBuild,150)});
 })();
-function setAxis(v){state.axis=v;try{localStorage.setItem("biblio.axis",v)}catch{}
-  $("#axis").innerHTML=v==="x"
-   ?'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg>'
-   :'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>';
-  $("#axis").setAttribute("aria-label",v==="x"?"Passer le rayon à la verticale":"Passer le rayon à l'horizontale")}
 function chips(){
   const c=$("#chips");
   c.replaceChildren(...FILTRES.map(f=>{const n=f==="Tous"?state.books.length:state.books.filter(b=>b.status===f).length;
@@ -537,8 +532,6 @@ async function backfillCovers(force){
 $("#add").addEventListener("click",openAdd);
 $("#tab-search").addEventListener("click",openSearch);
 $("#tab-settings").addEventListener("click",openMenu);
-$("#axis").addEventListener("click",()=>{setAxis(state.axis==="x"?"y":"x");crBuild()});
 $("#cap3").addEventListener("click",()=>{const b=CR.items[crNear()];if(b)openDetail(b.b.id)});
-setAxis(state.axis);
 init();render();updateDot();setTimeout(()=>backfillCovers(false),1500);
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
