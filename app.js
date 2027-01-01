@@ -126,7 +126,7 @@ const CR={items:[],P:[],pos:0,vel:0,raf:0,drag:null,goal:null,focus:-1,list:[],d
 const thick=b=>Math.round(Math.min(44,Math.max(18,14+(b.pages||240)/14)));
 function crDims(){
   const vw=innerWidth,vh=innerHeight,land=vw>vh;
-  const hh=land?Math.min(vh*.45,300):Math.min(vh*.4,330,vw*.34/.68);
+  const hh=land?Math.min(vh*.45,300):Math.min(vh*.34,330,vw*.37/.68);
   return{w:hh*.68,h:hh}}
 /* un livre = boîte 3D : couverture, dos (des deux côtés), quatrième de couverture */
 function buildBook(b,w,hh,t,ax){
@@ -169,7 +169,7 @@ function crBuild(){
 }
 function crLayout(){
   const ax=state.axis,{w,h:hh}=CR.dims,base=ax==="x"?w:hh,half=(ax==="x"?innerWidth:innerHeight)/2+160;
-  const J=base*.56,K=base*.3,R=base*.7;
+  const land=innerWidth>innerHeight,J=base*(land?.56:.42),K=base*(land?.3:.24),R=base*.7;
   let best=0,bd=1e9;
   CR.items.forEach((it,i)=>{
     const u=CR.P[i]-CR.pos,a=Math.abs(u),s=u<0?-1:1;
