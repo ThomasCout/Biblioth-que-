@@ -18,7 +18,7 @@ const I={
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k==="html")e.innerHTML=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 const hash=s=>{let x=7;for(const c of s)x=(x*31+c.charCodeAt(0))>>>0;return x};
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",3200)}
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",3200+m.length*45)}
 
 /* ---------- Données (localStorage) ---------- */
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))return v}catch{}return null}
@@ -40,8 +40,18 @@ async function restoreSeed(){
   if(!S||!S.available){toast(add.length+" livres restaurés (sur cet appareil)");return}
   if(!S.user){toast("Restaurés ici. Connecte-toi dans Réglages pour les enregistrer dans Firebase.");return}
   toast("Enregistrement dans Firebase…");
-  try{const n=await S.flush(state.books);toast(n+" livres enregistrés dans Firebase ✓")}
-  catch(e){toast(e.message==="timeout"?"Firebase ne répond pas. Les livres sont gardés ici, réessaie.":"Enregistrement impossible : vérifie les règles Firestore.")}}
+  try{const n=await S.flush(state.books);toast(n+" livres dans Firebase (relu sur le serveur) ✓")}
+  catch(e){toast(fbErr(e))}}
+function fbErr(e){const c=e&&e.code||"";
+  if(e&&e.message==="timeout")return"Firebase ne répond pas. Les livres sont gardés ici, réessaie.";
+  if(c==="permission-denied")return"Refusé par Firebase : les règles Firestore ne sont pas publiées.";
+  if(c==="unavailable"||c==="failed-precondition")return"Firebase injoignable (base Firestore créée ?). Code : "+c;
+  if(c==="signedout")return"Tu n'es pas connecté.";
+  return"Erreur Firebase : "+(c||(e&&e.message)||"inconnue")}
+async function checkFirebase(){
+  const S=window.Sync;if(!S||!S.available){toast("Firebase n'est pas activé");return}
+  toast("Vérification…");
+  try{const v=await S.verify();toast(v.n+" livres dans Firebase · "+v.path)}catch(e){toast(fbErr(e))}}
 function init(){
   let b=load();
   if(!b){b=(window.SEED||[]).map(x=>({...x}));state.books=b;persist()}
@@ -65,7 +75,7 @@ function coverFace(b){
   const face=h("span",{class:"face",style:"--b:"+p.b+";--f:"+p.f});
   const gen=()=>h("span",{class:"gen"},h("span",null,h("span",{class:"t"},b.title),h("span",{class:"a"},b.author)),h("span"));
   if(b.cover){
-    const img=h("img",{src:b.cover,alt:"",loading:"lazy",decoding:"async",referrerpolicy:"no-referrer"});
+    const img=h("img",{src:b.cover,alt:"",decoding:"async",referrerpolicy:"no-referrer"});
     img.addEventListener("error",()=>{img.replaceWith(gen())});
     img.addEventListener("load",()=>{if(img.naturalWidth<=2)img.replaceWith(gen())});
     face.append(img);
@@ -129,16 +139,17 @@ function crDims(){
   const hh=land?Math.min(vh*.56,340):Math.min(vh*.34,330,vw*.37/.68);
   return{w:hh*.68,h:hh}}
 /* un livre = boîte 3D : couverture, dos (des deux côtés), quatrième de couverture */
-function buildBook(b,w,hh,t,ax){
+function buildBook(b,w,hh,t,ax,crate){
   const p=pal(b.title),fs=Math.max(10,Math.min(15,Math.round(t*.42)));
-  const face=(cls,css,inner)=>h("div",{class:"fc "+cls,style:css},inner);
+  const sh=[];
+  const face=(cls,css,inner)=>{const f=h("div",{class:"fc "+cls,style:css},inner);if(crate){const s=h("i",{class:"sh"});sh.push(s);f.append(s)}return f};
   const spine=()=>h("div",{class:"spn "+ax,style:"--b:"+p.b+";--f:"+p.f+";font-size:"+fs+"px"},h("span",{class:"st"},b.title),t>=28?h("span",{class:"sa"},b.author||""):null);
   const root=h("div",{class:"b3",style:`width:${w}px;height:${hh}px`});
   const cov=coverFace(b);
   root.append(
     face("front",`width:${w}px;height:${hh}px;transform:translateZ(${t/2}px)`,cov),
-    face("back",`width:${w}px;height:${hh}px;transform:rotateY(180deg) translateZ(${t/2}px);background:${p.b}`),
   );
+  if(!crate)root.append(face("back",`width:${w}px;height:${hh}px;transform:rotateY(180deg) translateZ(${t/2}px);background:${p.b}`));
   if(ax==="x"){
     root.append(
       face("side",`width:${t}px;height:${hh}px;left:${(w-t)/2}px;transform:rotateY(-90deg) translateZ(${w/2}px)`,spine()),
@@ -148,17 +159,22 @@ function buildBook(b,w,hh,t,ax){
       face("side",`width:${w}px;height:${t}px;top:${(hh-t)/2}px;transform:rotateX(90deg) translateZ(${hh/2}px)`,spine()),
       face("side",`width:${w}px;height:${t}px;top:${(hh-t)/2}px;transform:rotateX(-90deg) translateZ(${hh/2}px)`,spine()));
   }
-  return root}
+  root._sh=sh;return root}
 function crBuild(){
   const scene=$("#scene"),keep=CR.list[CR.focus]&&CR.list[CR.focus].id;
-  CR.list=sorted().filter(b=>(state.filter==="Tous"||b.status===state.filter)&&(state.genre==="Tous"||b.genre===state.genre));
+  const nl=sorted().filter(b=>(state.filter==="Tous"||b.status===state.filter)&&(state.genre==="Tous"||b.genre===state.genre));
+  const sig=nl.map(b=>b.id+"|"+b.title+"|"+(b.pages||0)).join("~")+"#"+Math.round(innerWidth)+"x"+Math.round(innerHeight);
+  if(sig===CR.sig&&CR.items.length===nl.length){
+    nl.forEach((b,i)=>{const it=CR.items[i];it.b=b;if(it.cov!==b.cover){it.cov=b.cover;it.el.querySelector(".fc.front").replaceChildren(coverFace(b))}});
+    CR.list=nl;crCaption();return}
+  CR.sig=sig;CR.list=nl;
   CR.dims=crDims();const ax=state.axis,{w,h:hh}=CR.dims;
   scene.replaceChildren();CR.items=[];CR.P=[];let acc=0;
   CR.list.forEach((b,i)=>{
     const r=(hash(b.title+"#")%100)/100,k=.9+.1*r,t=thick(b);
     const bw=ax==="x"?w*k:w*k,bh=ax==="x"?hh*k:w*k/.68;
-    const el=h("div",{class:"cb",style:`width:${bw}px;height:${bh}px;margin:${-bh/2}px 0 0 ${-bw/2}px`,"data-i":i},buildBook(b,bw,bh,t,ax));
-    scene.append(el);CR.items.push({el,b,t,w:bw,h:bh});
+    const el=h("div",{class:"cb",style:`width:${bw}px;height:${bh}px;margin:${-bh/2}px 0 0 ${-bw/2}px`,"data-i":i},buildBook(b,bw,bh,t,ax,true));
+    scene.append(el);CR.items.push({el,b,t,w:bw,h:bh,cov:b.cover,sh:el.firstChild._sh,vis:true,tf:"",d:-1,z:0});
     CR.P.push(acc+t/2);acc+=t+1;
   });
   scene.dataset.axis=ax;$("#stage").dataset.ax=ax;
@@ -168,20 +184,22 @@ function crBuild(){
   const f=Math.max(0,idx);CR.focus=-1;CR.pos=CR.P[f]||0;CR.vel=0;CR.goal=null;crFrame();
 }
 function crLayout(){
-  const ax=state.axis,{w,h:hh}=CR.dims,base=ax==="x"?w:hh,half=(ax==="x"?innerWidth:innerHeight)/2+160;
+  const ax=state.axis,{w,h:hh}=CR.dims,base=ax==="x"?w:hh,half=(ax==="x"?innerWidth:innerHeight)/2+90;
   const land=innerWidth>innerHeight,J=base*(land?.56:.42),K=base*(land?.3:.24),R=base*.7;
   let best=0,bd=1e9;
-  CR.items.forEach((it,i)=>{
-    const u=CR.P[i]-CR.pos,a=Math.abs(u),s=u<0?-1:1;
+  const n=CR.items.length;
+  for(let i=0;i<n;i++){
+    const it=CR.items[i],u=CR.P[i]-CR.pos,a=Math.abs(u);
     if(a<bd){bd=a;best=i}
-    if(a>half){it.el.style.display="none";return}
-    it.el.style.display="";
-    const g=a+J*Math.tanh(a/10)+K*Math.tanh(a/R),A=90*Math.tanh(a/42),z=150*Math.exp(-Math.pow(a/80,2));
-    const x=s*g;
-    it.el.style.transform=ax==="x"?`translate3d(${x}px,0,${z}px) rotateY(${-s*A}deg)`:`translate3d(0,${x}px,${z}px) rotateX(${s*A}deg)`;
-    it.el.style.setProperty("--d",(A/90*.55).toFixed(3));
-    it.el.style.zIndex=1000-Math.round(a);
-  });
+    if(a>half){if(it.vis){it.el.style.display="none";it.vis=false}continue}
+    if(!it.vis){it.el.style.display="";it.vis=true}
+    const s=u<0?-1:1,g=a+J*Math.tanh(a/10)+K*Math.tanh(a/R),A=90*Math.tanh(a/42),z=150*Math.exp(-Math.pow(a/80,2)),x=s*g;
+    const tf=ax==="x"?`translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${(-s*A).toFixed(2)}deg)`:`translate3d(0,${x.toFixed(1)}px,${z.toFixed(1)}px) rotateX(${(s*A).toFixed(2)}deg)`;
+    if(tf!==it.tf){it.tf=tf;it.el.style.transform=tf}
+    const d=Math.round(A/90*55)/100;
+    if(d!==it.d){it.d=d;const sh=it.sh;for(let k=0;k<sh.length;k++)sh[k].style.opacity=d}
+    const zi=1000-Math.round(a);if(zi!==it.z){it.z=zi;it.el.style.zIndex=zi}
+  }
   if(best!==CR.focus){CR.focus=best;crCaption()}
 }
 function crCaption(){
@@ -448,7 +466,7 @@ function syncGroup(){
   }
   const label={ok:"Synchronisé",syncing:"Synchronisation…",offline:"Hors ligne : les changements partiront au retour du réseau",error:S.error||"Erreur"}[S.status]||"";
   return[h("div",{class:"cap"},"Synchronisation"),h("div",{class:"group"},
-    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label+(S.cloud?" · "+S.cloud()+" livres dans Firebase":"")))),
+    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label))),
     h("button",{class:"cell red",onclick:()=>S.signOut()},"Se déconnecter"))];
 }
 function openMenu(){
@@ -460,6 +478,8 @@ function openMenu(){
   sheet({title:"Réglages",left:{label:"Fermer",fn:closeSheet},content:[
     ...themeGroup(),
     ...syncGroup(),
+    h("div",{class:"group"},h("button",{class:"cell",onclick:()=>{closeSheet();checkFirebase()}},
+      h("span",{class:"grow"},h("b",null,"Vérifier ce qui est dans Firebase"),h("span",null,"Relit la base sur le serveur")))),
     h("div",{class:"cap"},"Couvertures"),
     h("div",{class:"group"},h("button",{class:"cell",onclick:async e=>{const el=e.currentTarget.querySelector("span.grow span");el.textContent="Recherche en cours…";const n=await backfillCovers(true);el.textContent=(n===undefined?"Déjà en cours ou hors ligne":n+" couverture"+(n>1?"s":"")+" trouvée"+(n>1?"s":""))}},
       h("span",{class:"grow"},h("b",null,"Enregistrer / rechercher les couvertures"),h("span",null,"Les garde compactes dans Firebase")))),
