@@ -2,7 +2,7 @@
 /* Bibliothèque — app autonome (GitHub Pages). Données dans le navigateur (localStorage). */
 const KEY="biblio.books.v1";
 const STATUTS=["À lire","En cours","Lus"];
-const FILTRES=["Tous","En cours","Lus","À lire"];
+const FILTRES=["Tous","À lire","En cours","Lus"];
 const state={books:[],filter:"Tous",q:"",shelves:6};
 const $=s=>document.querySelector(s);
 const I={
@@ -126,7 +126,7 @@ const CR={items:[],P:[],pos:0,vel:0,raf:0,drag:null,goal:null,focus:-1,list:[],d
 const thick=b=>Math.round(Math.min(44,Math.max(18,14+(b.pages||240)/14)));
 function crDims(){
   const vw=innerWidth,vh=innerHeight,land=vw>vh;
-  const hh=land?Math.min(vh*.45,300):Math.min(vh*.34,330,vw*.37/.68);
+  const hh=land?Math.min(vh*.56,340):Math.min(vh*.34,330,vw*.37/.68);
   return{w:hh*.68,h:hh}}
 /* un livre = boîte 3D : couverture, dos (des deux côtés), quatrième de couverture */
 function buildBook(b,w,hh,t,ax){
@@ -151,7 +151,7 @@ function buildBook(b,w,hh,t,ax){
   return root}
 function crBuild(){
   const scene=$("#scene"),keep=CR.list[CR.focus]&&CR.list[CR.focus].id;
-  CR.list=sorted().filter(b=>state.filter==="Tous"||b.status===state.filter);
+  CR.list=sorted().filter(b=>(state.filter==="Tous"||b.status===state.filter)&&(state.genre==="Tous"||b.genre===state.genre));
   CR.dims=crDims();const ax=state.axis,{w,h:hh}=CR.dims;
   scene.replaceChildren();CR.items=[];CR.P=[];let acc=0;
   CR.list.forEach((b,i)=>{
@@ -219,11 +219,33 @@ function crGo(i){CR.goal=Math.max(0,Math.min(CR.P.length-1,i));CR.vel=0;crFrame(
     if(["ArrowRight","ArrowDown"].includes(e.key))crGo(crNear()+1);if(["ArrowLeft","ArrowUp"].includes(e.key))crGo(crNear()-1)});
   let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(crBuild,150)});
 })();
-function chips(){
-  const c=$("#chips");
-  c.replaceChildren(...FILTRES.map(f=>{const n=f==="Tous"?state.books.length:state.books.filter(b=>b.status===f).length;
-    return h("button",{"aria-pressed":String(state.filter===f),onclick:()=>{state.filter=f;render()}},f,h("sup",null,n))}))}
-function render(){chips();crBuild()}
+state.genre="Tous";
+/* petite fenêtre flottante ancrée à un coin */
+function popover(side,build){
+  closePop();
+  const back=h("div",{id:"pop",class:"popback",onclick:e=>{if(e.target===back)closePop()}});
+  const box=h("div",{class:"pop "+side});build(box);back.append(box);document.body.append(back);
+  requestAnimationFrame(()=>back.classList.add("on"))}
+function closePop(){const p=document.getElementById("pop");if(p){p.classList.remove("on");setTimeout(()=>p.remove(),180)}}
+function filterPop(){
+  popover("l",box=>{
+    const counts={};state.books.forEach(b=>{if(b.genre)counts[b.genre]=(counts[b.genre]||0)+1});
+    const genres=Object.entries(counts).sort((x,y)=>y[1]-x[1]).slice(0,12).map(x=>x[0]);
+    const redraw=()=>{box.replaceChildren(
+      h("div",{class:"pcap"},"Statut"),
+      ...FILTRES.map(f=>{const n=f==="Tous"?state.books.length:state.books.filter(b=>b.status===f).length;
+        return h("button",{class:"prow"+(state.filter===f?" on":""),onclick:()=>{state.filter=f;render();redraw()}},h("span",null,f),h("small",null,n))}),
+      h("div",{class:"pcap"},"Genre"),
+      ...["Tous",...genres].map(g=>h("button",{class:"prow"+(state.genre===g?" on":""),onclick:()=>{state.genre=g;render();redraw()}},h("span",null,g),h("small",null,g==="Tous"?"":counts[g]))))};
+    redraw()})}
+function actionPop(){
+  const S=window.Sync,ico=p=>h("span",{class:"pi",html:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'});
+  popover("r",box=>{box.append(
+    h("button",{class:"prow",onclick:()=>{closePop();setTimeout(openAdd,120)}},ico('<path d="M12 5v14M5 12h14"/>'),h("span",null,"Ajouter un livre")),
+    h("button",{class:"prow",onclick:()=>{closePop();setTimeout(openSearch,120)}},ico('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>'),h("span",null,"Rechercher")),
+    h("button",{class:"prow",onclick:()=>{closePop();setTimeout(openMenu,120)}},ico('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/>'),h("span",null,"Profil et réglages"),S&&S.status==="ok"?h("i",{class:"okdot"}):null))})}
+function filterDot(){$("#filterBtn").classList.toggle("dot",state.filter!=="Tous"||state.genre!=="Tous")}
+function render(){filterDot();crBuild()}
 
 /* ---------- Feuilles ---------- */
 let sheetOpen=false,onLeave=null;
@@ -245,30 +267,34 @@ function stats(b){
   return h("div",{class:"stats"},cell("Pages",b.pages?String(b.pages):"–","pages"),cell("Note",b.rating?b.rating+" / 5":"–","étoiles"),cell("Genre",b.genre||"–"," "))}
 function openDetail(id){
   const b=find(id);if(!b||document.getElementById("fiche"))return;
-  const land=innerWidth>innerHeight,W=Math.round(land?Math.min(innerHeight*.5,230):Math.min(innerWidth*.5,220)),Hh=Math.round(W/.68),t=thick(b);
+  const land=innerWidth>innerHeight,W=Math.round(land?Math.min(innerHeight*.5,200):Math.min(innerWidth*.46,190)),Hh=Math.round(W/.68),t=thick(b);
   const book=buildBook(b,W,Hh,t,"x");book.classList.add("fb");
-  let ry=-28,rx=-6,drag=null,spin=true;
+  let ry=-24,rx=-4,drag=null;
   const apply=()=>book.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;apply();
-  const view=h("div",{class:"f-view"},h("div",{class:"f-persp"},book),h("div",{class:"f-hint"},"Fais-le tourner"));
-  view.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ry,rx};spin=false;book.style.transition="none";view.setPointerCapture(e.pointerId)});
+  const view=h("div",{class:"f-view"},h("div",{class:"f-persp"},book));
+  view.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ry,rx};view.setPointerCapture(e.pointerId)});
   view.addEventListener("pointermove",e=>{if(!drag)return;ry=drag.ry+(e.clientX-drag.x)*.6;rx=Math.max(-40,Math.min(40,drag.rx-(e.clientY-drag.y)*.4));apply()});
   const end=()=>{drag=null};view.addEventListener("pointerup",end);view.addEventListener("pointercancel",end);
-  const seg=h("div",{class:"seg g"}),stars=h("div",{class:"stars"});
-  const drawSeg=()=>seg.replaceChildren(...STATUTS.map(s=>h("button",{"aria-pressed":String(find(id).status===s),onclick:()=>{find(id).status=s;persist();render();drawSeg()}},s)));
-  const drawStars=()=>stars.replaceChildren(...[1,2,3,4,5].map(n=>h("button",{class:find(id).rating>=n?"on":"","aria-label":n+" étoiles",onclick:()=>{find(id).rating=find(id).rating===n?0:n;persist();drawStars()}},"★")));
-  drawSeg();drawStars();
-  const chip=(k,v)=>v?h("div",{class:"ch"},h("small",null,k),h("b",null,v)):null;
-  const close=()=>{ov.classList.remove("on");document.removeEventListener("keydown",esc);setTimeout(()=>ov.remove(),380)};
+  const body=h("div",{class:"f-body"});let tab="Infos";
+  const row=(k,v)=>v?h("div",{class:"frow"},h("span",null,k),h("b",null,v)):null;
+  const draw=()=>{
+    const c=find(id);tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.t===tab)));
+    if(tab==="Infos"){
+      body.replaceChildren(...[row("Auteur",c.author||"—"),row("Pages",c.pages?String(c.pages):""),row("Genre",c.genre),row("ISBN",c.isbn),
+        row("Ajouté le",c.added?new Date(c.added+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}):"")].filter(Boolean));
+    }else{
+      const seg=h("div",{class:"tabs wide"},...STATUTS.map(s=>h("button",{"aria-pressed":String(c.status===s),onclick:()=>{find(id).status=s;persist();render();draw()}},s)));
+      const stars=h("div",{class:"stars"},...[1,2,3,4,5].map(n=>h("button",{class:c.rating>=n?"on":"","aria-label":n+" étoiles",onclick:()=>{find(id).rating=find(id).rating===n?0:n;persist();draw()}},"★")));
+      body.replaceChildren(h("div",{class:"frow col"},h("span",null,"Statut"),seg),h("div",{class:"frow col"},h("span",null,"Ma note"),stars))}};
+  const tabs=h("div",{class:"tabs"},...["Infos","Lecture"].map(x=>h("button",{"data-t":x,onclick:()=>{tab=x;draw()}},x)));
+  const close=()=>{ov.classList.remove("on");document.removeEventListener("keydown",esc);setTimeout(()=>ov.remove(),300)};
   const esc=e=>{if(e.key==="Escape")close()};
-  const info=h("div",{class:"f-info"},
-    h("h2",null,b.title),h("p",{class:"au"},b.author||"Auteur inconnu"),
-    h("div",{class:"chs"},chip("Pages",b.pages?String(b.pages):""),chip("Genre",b.genre),chip("ISBN",b.isbn),b.added?chip("Ajouté le",new Date(b.added+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"})):null),
-    stars,seg,
-    h("div",{class:"acts"},h("button",{class:"gpill",onclick:()=>{close();setTimeout(()=>openForm(find(id)),120)}},"Modifier")));
+  const left=h("div",{class:"f-left"},view,h("div",{class:"f-t"},h("b",null,b.title),h("span",null,b.author||"")));
+  const right=h("div",{class:"f-right"},tabs,body,h("button",{class:"link",onclick:()=>{close();setTimeout(()=>openForm(find(id)),120)}},"Modifier"));
   const ov=h("div",{id:"fiche",class:"fiche",onclick:e=>{if(e.target===ov)close()}},
-    h("button",{class:"gbtn xr",onclick:close,"aria-label":"Fermer"},h("span",{html:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'})),
-    h("div",{class:"f-card"},view,info));
-  document.body.append(ov);document.addEventListener("keydown",esc);
+    h("button",{class:"ib tr",onclick:close,"aria-label":"Fermer"},h("span",{html:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'})),
+    h("div",{class:"f-card"},left,right));
+  document.body.append(ov);document.addEventListener("keydown",esc);draw();
   requestAnimationFrame(()=>ov.classList.add("on"));
 }
 
@@ -406,7 +432,7 @@ async function scanPhoto(file){
 /* ---------- Réglages : synchronisation + sauvegarde ---------- */
 let menuOpen=false;
 const SYNC_MSG={"auth/invalid-credential":"E-mail ou mot de passe incorrect.","auth/wrong-password":"E-mail ou mot de passe incorrect.","auth/user-not-found":"Aucun compte avec cet e-mail.","auth/email-already-in-use":"Un compte existe déjà avec cet e-mail.","auth/weak-password":"Mot de passe trop court (6 caractères minimum).","auth/invalid-email":"Adresse e-mail invalide.","auth/network-request-failed":"Pas de connexion internet.","auth/too-many-requests":"Trop d'essais, réessaie plus tard.","auth/operation-not-allowed":"La création de compte est désactivée dans Firebase."};
-function updateDot(){const S=window.Sync;$("#tab-settings").classList.toggle("dot",!!(S&&S.status==="ok"))}
+function updateDot(){const S=window.Sync;$("#actBtn").classList.toggle("dot",!!(S&&S.status==="ok"))}
 function syncGroup(){
   const S=window.Sync;
   if(!window.FIREBASE_CONFIG)return[h("div",{class:"cap"},"Synchronisation"),h("div",{class:"note"},"Non configurée. Ajoute ta configuration Firebase dans config.js pour synchroniser tes appareils (voir le README).")];
@@ -529,9 +555,8 @@ async function backfillCovers(force){
   return n}
 
 /* ---------- Démarrage ---------- */
-$("#add").addEventListener("click",openAdd);
-$("#tab-search").addEventListener("click",openSearch);
-$("#tab-settings").addEventListener("click",openMenu);
+$("#filterBtn").addEventListener("click",filterPop);
+$("#actBtn").addEventListener("click",actionPop);
 $("#cap3").addEventListener("click",()=>{const b=CR.items[crNear()];if(b)openDetail(b.b.id)});
 init();render();updateDot();setTimeout(()=>backfillCovers(false),1500);
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
