@@ -51,7 +51,16 @@ async function boot() {
     for (let i = 0; i < 40 && !ready; i++) await new Promise(r => setTimeout(r, 250));
     const t = new Promise((_, ko) => setTimeout(() => ko(new Error("timeout")), 15000));
     await Promise.race([Promise.all(books.map(b => { const d = norm(b); remote.set(b.id, JSON.stringify(d)); return F.setDoc(ref(b.id), d); })), t]);
-    return books.length;
+    const v = await S.verify();
+    return v.n;
+  };
+
+  // Relit la base côté serveur (pas le cache) : nombre réel de livres et chemin.
+  S.verify = async () => {
+    if (!auth.currentUser) throw Object.assign(new Error("signedout"), { code: "signedout" });
+    const uid = auth.currentUser.uid;
+    const snap = await F.getDocsFromServer(F.collection(db, "users", uid, "books"));
+    return { n: snap.size, path: "users/" + uid + "/books" };
   };
 
   Au.onAuthStateChanged(auth, user => {

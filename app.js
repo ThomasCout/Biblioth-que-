@@ -18,7 +18,7 @@ const I={
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k==="html")e.innerHTML=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 const hash=s=>{let x=7;for(const c of s)x=(x*31+c.charCodeAt(0))>>>0;return x};
 const fold=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",3200)}
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",3200+m.length*45)}
 
 /* ---------- Données (localStorage) ---------- */
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))return v}catch{}return null}
@@ -40,8 +40,18 @@ async function restoreSeed(){
   if(!S||!S.available){toast(add.length+" livres restaurés (sur cet appareil)");return}
   if(!S.user){toast("Restaurés ici. Connecte-toi dans Réglages pour les enregistrer dans Firebase.");return}
   toast("Enregistrement dans Firebase…");
-  try{const n=await S.flush(state.books);toast(n+" livres enregistrés dans Firebase ✓")}
-  catch(e){toast(e.message==="timeout"?"Firebase ne répond pas. Les livres sont gardés ici, réessaie.":"Enregistrement impossible : vérifie les règles Firestore.")}}
+  try{const n=await S.flush(state.books);toast(n+" livres dans Firebase (relu sur le serveur) ✓")}
+  catch(e){toast(fbErr(e))}}
+function fbErr(e){const c=e&&e.code||"";
+  if(e&&e.message==="timeout")return"Firebase ne répond pas. Les livres sont gardés ici, réessaie.";
+  if(c==="permission-denied")return"Refusé par Firebase : les règles Firestore ne sont pas publiées.";
+  if(c==="unavailable"||c==="failed-precondition")return"Firebase injoignable (base Firestore créée ?). Code : "+c;
+  if(c==="signedout")return"Tu n'es pas connecté.";
+  return"Erreur Firebase : "+(c||(e&&e.message)||"inconnue")}
+async function checkFirebase(){
+  const S=window.Sync;if(!S||!S.available){toast("Firebase n'est pas activé");return}
+  toast("Vérification…");
+  try{const v=await S.verify();toast(v.n+" livres dans Firebase · "+v.path)}catch(e){toast(fbErr(e))}}
 function init(){
   let b=load();
   if(!b){b=(window.SEED||[]).map(x=>({...x}));state.books=b;persist()}
@@ -456,7 +466,7 @@ function syncGroup(){
   }
   const label={ok:"Synchronisé",syncing:"Synchronisation…",offline:"Hors ligne : les changements partiront au retour du réseau",error:S.error||"Erreur"}[S.status]||"";
   return[h("div",{class:"cap"},"Synchronisation"),h("div",{class:"group"},
-    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label+(S.cloud?" · "+S.cloud()+" livres dans Firebase":"")))),
+    h("div",{class:"cell static"},h("span",{class:"grow"},h("b",null,S.user.email),h("span",null,label))),
     h("button",{class:"cell red",onclick:()=>S.signOut()},"Se déconnecter"))];
 }
 function openMenu(){
@@ -468,6 +478,8 @@ function openMenu(){
   sheet({title:"Réglages",left:{label:"Fermer",fn:closeSheet},content:[
     ...themeGroup(),
     ...syncGroup(),
+    h("div",{class:"group"},h("button",{class:"cell",onclick:()=>{closeSheet();checkFirebase()}},
+      h("span",{class:"grow"},h("b",null,"Vérifier ce qui est dans Firebase"),h("span",null,"Relit la base sur le serveur")))),
     h("div",{class:"cap"},"Couvertures"),
     h("div",{class:"group"},h("button",{class:"cell",onclick:async e=>{const el=e.currentTarget.querySelector("span.grow span");el.textContent="Recherche en cours…";const n=await backfillCovers(true);el.textContent=(n===undefined?"Déjà en cours ou hors ligne":n+" couverture"+(n>1?"s":"")+" trouvée"+(n>1?"s":""))}},
       h("span",{class:"grow"},h("b",null,"Enregistrer / rechercher les couvertures"),h("span",null,"Les garde compactes dans Firebase")))),
